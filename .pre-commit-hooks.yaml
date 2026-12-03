@@ -1,0 +1,6 @@
+- id: backtest-xray
+  name: Audit backtest timing and leakage
+  entry: backtest-xray scan --strict
+  language: python
+  types: [python]
+  require_serial: true

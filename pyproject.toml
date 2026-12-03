@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "backtest-xray"
+version = "0.1.0"
+description = "A static timing and leakage auditor for Python backtests"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "backtest-xray contributors"}]
+dependencies = ["rich>=13.7,<16"]
+keywords = ["backtesting", "look-ahead-bias", "static-analysis", "quantitative-finance"]
+classifiers = [
+    "Environment :: Console",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "ruff>=0.9,<1"]
+
+[project.scripts]
+backtest-xray = "backtest_xray.cli:main"
+
+[tool.setuptools]
+packages = ["backtest_xray", "backtest_xray.hall_of_shame"]
+package-dir = {backtest_xray = "src/backtest_xray", "backtest_xray.hall_of_shame" = "examples/hall_of_shame"}
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B"]
