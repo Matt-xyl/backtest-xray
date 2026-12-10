@@ -1,4 +1,8 @@
-# backtest-xray
+# Backtest X-Ray: prefix canary
+
+Change tomorrow from 105 to 104: a leaking feature changes today, while its causal control does not. [Run four numerical experiments and inspect the first witness.](PREFIX-CANARY.md)
+
+## Original single-file scanner
 
 **This classifier scores 100% on random prices. Find the column that gave it tomorrow.**
 

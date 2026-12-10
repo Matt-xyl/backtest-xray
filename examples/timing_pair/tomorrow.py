@@ -1,3 +1,5 @@
-# Source specimen. X includes the next row's close (not known at today's close).
-df["target"] = df["Close"].shift(-1)
-X = df[["Close", "target"]]
+def select_features(df):
+    # Both today's close and tomorrow's (unobserved) target enter the feature matrix.
+    df["target"] = df["Close"].shift(-1)
+    X = df[["Close", "target"]]
+    return X
