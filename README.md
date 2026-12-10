@@ -1,11 +1,9 @@
 # backtest-xray
 
-**This classifier scores 100% on random prices. Find the column that gave it tomorrow.**
+The demo classifier scores 100% on random prices. It holds out the last 20% of its history. On line 19, the list of input features includes the return the model is supposed to predict.
 
 
-The bundled classifier reserves the last 20% of its history for testing. Its feature list also contains the return it’s trying to predict. The holdout looks impeccable until you read line 19.
-
-Point `backtest-xray` at a Python file or a directory. It traces prices, labels, fitted transforms and orders through the source, then prints the line where the timing breaks and a one-line repair. It reads source without importing the strategy. Rich is the only direct runtime dependency. The audit runs offline.
+Point `backtest-xray` at a Python file or directory. It follows prices, labels, fitted transforms and orders through the source. When an input arrives too late for a decision, the report names the line and suggests a one-line repair. The audit runs offline without importing your strategy. Rich is its only direct runtime dependency.
 
 ## Branches & Major Variants
 
@@ -16,7 +14,7 @@ Point `backtest-xray` at a Python file or a directory. It traces prices, labels,
 
 ## Trace the two nearly identical inputs
 
-The close series is 100, 105, 103. Suppose a decision is made **after** each close. Both [the leaking input](examples/timing_pair/tomorrow.py) and [its causal twin](examples/timing_pair/today.py) compute tomorrow’s close as a supervised target. They differ in one place: the columns sent to the model.
+The closing prices are 100, 105, 103. Assume you decide after each close. Both [the leaking input](examples/timing_pair/tomorrow.py) and [its causal twin](examples/timing_pair/today.py) use tomorrow’s close as the supervised target. Look at which columns each version also passes to the model as features.
 
 | Decision row | Available close | Tomorrow’s target, available later | Leaking feature row | Causal feature row |
 |---:|---:|---:|---|---|
@@ -24,7 +22,7 @@ The close series is 100, 105, 103. Suppose a decision is made **after** each clo
 | 2 | 105 | 103 | 105, **103** | 105 |
 | 3 | 103 | not yet observed | 103, missing | 103 |
 
-Run `backtest-xray scan examples/timing_pair --format json`. The leaking input gets one BX001 at the feature selection. The other file has no finding: constructing a label isn't the same as using it as a feature. A scanner cannot infer how a separate training program uses the column or whether today's close was actually available at the decision time. No finding is not a pass on either question.
+Run `backtest-xray scan examples/timing_pair --format json`. The first file gets one BX001 where it selects its features. The other file only constructs a label, so the scan reports nothing. You still need to check how any separate training program uses that column and whether today's close was available when the strategy made its decision.
 
 ## Try it
 
@@ -39,7 +37,7 @@ backtest-xray scan examples/hall_of_shame/factor_factory.py --format json
 backtest-xray scan examples/hall_of_shame --format markdown > review.md
 ```
 
-On Windows PowerShell, activate the environment with `.\.venv\Scripts\Activate.ps1`. The demo reads three deliberately broken AI-generated strategies using synthetic prices. Scanning them requires neither market data nor the trading libraries they import.
+On Windows PowerShell, activate the environment with `.\.venv\Scripts\Activate.ps1`. The demo scans three deliberately broken AI-generated strategies that use synthetic prices. You can scan the files without market data or any of the trading libraries they import.
 
 ## What it finds
 
@@ -51,11 +49,11 @@ On Windows PowerShell, activate the environment with `.\.venv\Scripts\Activate.p
 | **BX004** · ILLUSION | `close.pct_change() * signal` | `close.pct_change() * signal.shift(1)` | A close-derived decision can take exposure to the following interval. Also checks vectorbt entries, exits and order sizes, explicit pandas fills, and Backtrader close-on-close execution. |
 | **BX005** · SUSPICIOUS | `Portfolio.from_signals(close, entries, fees=0)` | `Portfolio.from_signals(close, entries, fees=commission_rate, slippage=slippage_rate)` | Supply measured per-side rates. Separate findings identify visibly short runs and evaluations without a chronological holdout. |
 
-`Fix` is a replacement expression or one-line edit for the reported check. Some repairs require research inputs such as a training partition or measured costs. Freeze model and strategy choices before evaluating a holdout. An 80/20 slice printed in a suggestion is an example evaluation boundary.
+`Fix` suggests a replacement expression or a one-line edit. You'll need to supply your own training partition or measured costs where a repair calls for them. Freeze the model and strategy choices before evaluating a holdout. The 80/20 split in a suggestion is an example.
 
 ## From the terminal
 
-Captured from `backtest-xray demo` at 100 columns. The three strategies share eight findings.
+With `backtest-xray demo` running in a terminal 100 columns wide, the three strategies yield eight findings.
 
 ```text
 backtest-xray
@@ -110,7 +108,7 @@ Fix         holdout_returns = (vbt.Portfolio.from_signals(close, entries, exits,
 
 ## Use it in review
 
-`scan` accepts multiple files and directories, sorts findings by file and source location, and scans overlapping paths once. `--format terminal` is the default. JSON includes a schema version, per-file scores, rule IDs, named checks, snippets, fixes, and input errors. Markdown renders those same findings in GitHub comments. Both commands accept `--strict`.
+Give `scan` one or more files or directories. It scans each path once, even if the arguments overlap, then sorts the findings by file and source location. `--format terminal` is the default. For scripts, JSON includes a schema version, per-file scores, rule IDs, check names, snippets, fixes and input errors. Use Markdown for GitHub comments. Both commands accept `--strict`.
 
 | Exit | Meaning |
 | --- | --- |
@@ -118,14 +116,14 @@ Fix         holdout_returns = (vbt.Portfolio.from_signals(close, entries, exits,
 | `1` | Strict mode found at least one BX001, BX002 or BX003. |
 | `2` | Invalid arguments or incomplete scan. For input errors, successfully parsed files still appear in the report. |
 
-Run the published hook manifest directly against a neighboring checkout.
+To try the published hook against a neighboring checkout, run:
 
 ```sh
 # Run from the strategy repository with pre-commit installed.
 pre-commit try-repo ../backtest-xray backtest-xray --all-files
 ```
 
-For a persistent hook using the installed CLI, add this entry under `repos` in the strategy repository’s `.pre-commit-config.yaml`.
+To keep using the installed CLI as a hook, add this entry under `repos` in the strategy repository’s `.pre-commit-config.yaml`.
 
 ```yaml
 - repo: local
@@ -140,20 +138,20 @@ For a persistent hook using the installed CLI, add this entry under `repos` in t
 
 ## How the audit works
 
-1. **Read and parse.** The CLI reads Python source using its declared encoding and calls `ast.parse`. The installed demo reads packaged source files using `importlib.resources`.
-2. **Track availability.** The analyzer tracks assignments, imported aliases, DataFrame columns, loop cursors, positive and negative shifts, and visible chronological partitions. Copies and named column selections carry their own column maps. Branches merge tracked facts.
-3. **Check the consumer.** A negative shift confined to a supervised target is legitimate. The same value entering a feature selection produces BX001. Aggregating returns for a final Sharpe calculation is legitimate too. Using that full-history statistic to set a signal produces BX002.
-4. **Score each file.** Each distinct fatal family adds 30, BX004 adds 12, and BX005 adds 4. Repeated sightings of the same family add evidence without adding points. Scores cap at 100. The overall **Backtest Delusion Score** is the highest file score. Adding clean files cannot dilute it.
+1. The CLI reads Python source in its declared encoding and calls `ast.parse`. The installed demo loads its packaged source files with `importlib.resources`.
+2. The analyzer follows assignments, imported aliases, DataFrame columns, loop cursors, shifts in either direction and visible chronological partitions. Copies and named column selections get their own column maps. At a branch join, the analyzer merges what it knows about each path.
+3. Where a value goes determines which rule applies. A negative shift can define a supervised target; if it also enters the features, the scanner reports BX001. A full-history return statistic is valid in a final Sharpe calculation. If the strategy uses that statistic to set a signal, the scanner reports BX002.
+4. Each distinct fatal family adds 30 points, BX004 adds 12 and BX005 adds 4. Repeat findings from the same family add no points. Each file's score stops at 100. The highest file score becomes the Backtest Delusion Score, so adding clean files leaves it unchanged.
 
 ### What the scanner can establish
 
-The rules assume rows are in chronological order and named OHLC fields use conventional bar timestamps. Right-labeled resamples, row-wise reductions, expanding windows and recognized training prefixes have distinct handling. A trailing window can still use the current close, which matters for same-bar trades.
+The rules assume chronological rows and conventional bar timestamps for named OHLC fields. The scanner handles right-labeled resamples, row-wise reductions, expanding windows and recognized training prefixes separately. For a same-bar trade, check whether a trailing window already includes the current close.
 
-BX005 uses a review threshold of fewer than 100 *visible input bars*. An indicator’s lookback length does not count as the backtest length. A declared cost parameter counts as evidence of a cost model, even when its magnitude comes from runtime configuration. A later slice can provide evidence of evaluation timing. Parameter tuning on that slice remains invisible to the scanner.
+BX005 flags runs with fewer than 100 *visible input bars*. It counts the bars passed to the backtest and ignores indicator lookback lengths for this check. A declared cost parameter counts as evidence of a cost model, even if the rate comes from runtime configuration. A later slice can show when evaluation happened. The scanner can't tell if you tuned parameters on that slice.
 
-Dynamic column names, custom wrappers, inter-file calls, external broker settings, actual timestamps, and live fill quality can hide or change a result. A score of zero means the implemented patterns found no issue in the parsed source. The score is a review priority, with no statistical calibration to trading performance.
+Dynamic column names, custom wrappers and calls across files can hide timing errors from the scanner. External broker settings, actual timestamps and live fills can change what happened at execution. A score of zero means none of the implemented rules found an issue in the parsed source. Use the score to decide what to review first; it has no statistical calibration to trading performance.
 
-The timing conventions follow the upstream documentation. [pandas resampling](https://pandas.pydata.org/docs/user_guide/timeseries.html#resampling) · [scikit-learn data leakage](https://scikit-learn.org/stable/common_pitfalls.html#data-leakage) · [vectorbt signal timing](https://vectorbt.dev/api/portfolio/base/#vectorbt.portfolio.base.Portfolio.from_signals) · [Backtrader broker execution](https://www.backtrader.com/docu/broker/)
+Timing references: [pandas resampling](https://pandas.pydata.org/docs/user_guide/timeseries.html#resampling) · [scikit-learn data leakage](https://scikit-learn.org/stable/common_pitfalls.html#data-leakage) · [vectorbt signal timing](https://vectorbt.dev/api/portfolio/base/#vectorbt.portfolio.base.Portfolio.from_signals) · [Backtrader broker execution](https://www.backtrader.com/docu/broker/)
 
 ## Development
 
@@ -164,6 +162,6 @@ ruff check .
 backtest-xray scan --strict src
 ```
 
-Add a minimal leaking script and its nearest causal counterpart when changing a rule. CI also builds a wheel from the source distribution, installs it into a fresh environment, and runs the three demo audits outside the checkout.
+When you change a rule, add the smallest script that leaks and a matching example that uses only information available at the decision. CI also builds a wheel from the source distribution, installs it in a fresh environment and runs the three demo audits outside the checkout.
 
 [MIT License](LICENSE)
