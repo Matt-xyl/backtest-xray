@@ -2,13 +2,22 @@
 
 **This classifier scores 100% on random prices. Find the column that gave it tomorrow.**
 
-![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-356a93)
-![MIT license](https://img.shields.io/badge/license-MIT-198754)
-![Analysis engine](https://img.shields.io/badge/engine-Python_AST-554477)
 
 The bundled classifier reserves the last 20% of its history for testing. Its feature list also contains the return it’s trying to predict. The holdout looks impeccable until you read line 19.
 
 Point `backtest-xray` at a Python file or a directory. It traces prices, labels, fitted transforms and orders through the source, then prints the line where the timing breaks and a one-line repair. It reads source without importing the strategy. Rich is the only direct runtime dependency. The audit runs offline.
+
+## Trace the two nearly identical inputs
+
+The close series is 100, 105, 103. Suppose a decision is made **after** each close. Both [the leaking input](examples/timing_pair/tomorrow.py) and [its causal twin](examples/timing_pair/today.py) compute tomorrow’s close as a supervised target. They differ in one place: the columns sent to the model.
+
+| Decision row | Available close | Tomorrow’s target, available later | Leaking feature row | Causal feature row |
+|---:|---:|---:|---|---|
+| 1 | 100 | 105 | 100, **105** | 100 |
+| 2 | 105 | 103 | 105, **103** | 105 |
+| 3 | 103 | not yet observed | 103, missing | 103 |
+
+Run `backtest-xray scan examples/timing_pair --format json`. The leaking input gets one BX001 at the feature selection. The other file has no finding: constructing a label isn't the same as using it as a feature. A scanner cannot infer how a separate training program uses the column or whether today's close was actually available at the decision time. No finding is not a pass on either question.
 
 ## Try it
 
