@@ -1,4 +1,8 @@
-# backtest-xray
+# Backtest X-Ray: cross-file timing summaries
+
+A one-period forward read crosses an aliased helper call in two source files. Its lagged twin ends at t − 1. [Trace the witness, reproduce both results, and see where the analyzer abstains.](INTERFILE.md)
+
+## Original single-file scanner
 
 **This classifier scores 100% on random prices. Find the column that gave it tomorrow.**
 
