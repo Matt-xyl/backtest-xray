@@ -7,6 +7,13 @@ The bundled classifier reserves the last 20% of its history for testing. Its fea
 
 Point `backtest-xray` at a Python file or a directory. It traces prices, labels, fitted transforms and orders through the source, then prints the line where the timing breaks and a one-line repair. It reads source without importing the strategy. Rich is the only direct runtime dependency. The audit runs offline.
 
+## Branches & Major Variants
+
+| Branch | Finding you can reproduce |
+|---|---|
+| [Cross-file timing summaries](https://github.com/Matt-xyl/backtest-xray/tree/variant/interfile-summaries) | A source-only trace through an aliased helper ends at t + 1 in the leaking fixture and t − 1 in its causal twin; unsupported control flow abstains. |
+| [Numerical prefix canary](https://github.com/Matt-xyl/backtest-xray/tree/variant/prefix-canary) | In a five-row example, changing the second close from 105 to 104 changes the first leaking feature. A future-only target alone does not flag the feature. |
+
 ## Trace the two nearly identical inputs
 
 The close series is 100, 105, 103. Suppose a decision is made **after** each close. Both [the leaking input](examples/timing_pair/tomorrow.py) and [its causal twin](examples/timing_pair/today.py) compute tomorrow’s close as a supervised target. They differ in one place: the columns sent to the model.
