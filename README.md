@@ -1,16 +1,15 @@
-# backtest-xray
+# Look-ahead bias in trading backtests
 
-The demo classifier scores 100% on random prices. It holds out the last 20% of its history. On line 19, the list of input features includes the return the model is supposed to predict.
+`backtest-xray` checks Python code for data that a trading strategy could not have had when it made a decision. The scanner reads the source without running the strategy. It reports the line where the timing error occurs and suggests a correction. Rich is its only direct runtime dependency.
 
+The example classifier predicts whether the next price will rise. On [line 19](examples/hall_of_shame/factor_factory.py#L19), its inputs include the next period's return. That gives the classifier a perfect score on random prices, even with the last 20% of observations reserved for testing.
 
-Point `backtest-xray` at a Python file or directory. It follows prices, labels, fitted transforms and orders through the source. When an input arrives too late for a decision, the report names the line and suggests a one-line repair. The audit runs offline without importing your strategy. Rich is its only direct runtime dependency.
-
-## Branches & Major Variants
+## Timing checks across files and data samples
 
 | Branch | Finding you can reproduce |
 |---|---|
-| [Cross-file timing summaries](https://github.com/Matt-xyl/backtest-xray/tree/variant/interfile-summaries) | A source-only trace through an aliased helper ends at t + 1 in the leaking fixture and t − 1 in its causal twin; unsupported control flow abstains. |
-| [Numerical prefix canary](https://github.com/Matt-xyl/backtest-xray/tree/variant/prefix-canary) | In a five-row example, changing the second close from 105 to 104 changes the first leaking feature. A future-only target alone does not flag the feature. |
+| [Cross-file timing summaries](https://github.com/Matt-xyl/backtest-leakage-checker/tree/variant/interfile-summaries) | A source-only trace through an aliased helper ends at t + 1 in the leaking fixture and t − 1 in its causal twin; unsupported control flow abstains. |
+| [Numerical prefix canary](https://github.com/Matt-xyl/backtest-leakage-checker/tree/variant/prefix-canary) | In a five-row example, changing the second close from 105 to 104 changes the first leaking feature. A future-only target alone does not flag the feature. |
 
 ## Trace the two nearly identical inputs
 
